@@ -61,6 +61,7 @@ input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);borde
     <select id="tipo"><option>Entrega</option><option>Retirada no local</option></select>
 
     <div id="endBox">
+      <div id="bairroBox"><label for="bairro">Bairro</label><select id="bairro"></select></div>
       <label for="endereco">Endereço de entrega</label>
       <input id="endereco" autocomplete="street-address" placeholder="Rua, número, bairro">
     </div>
@@ -84,6 +85,11 @@ const CONFIG = {
   subtitulo: "Monte seu pedido e envie direto pelo WhatsApp",
   whatsapp: "5517981669360", // DDI 55 + DDD + número, só dígitos
   taxaEntrega: 8,            // use 0 se não cobrar
+  bairros: [                 // taxa por bairro; deixe [] para usar a taxa padrão
+    { n: "Centro", t: 5 },
+    { n: "Jardim Exemplo", t: 8 },
+    { n: "Outros bairros", t: 12 }
+  ],
   categorias: [
     { nome: "Lanches", itens: [
       { n: "X-Burger", d: "Pão, hambúrguer, queijo e salada", p: 18 },
@@ -109,6 +115,9 @@ const qty = {};
 $("nome").textContent = CONFIG.nome;
 $("sub").textContent = CONFIG.subtitulo;
 document.title = CONFIG.nome + " - Cardápio";
+(CONFIG.bairros || []).forEach(b => { const o = document.createElement("option"); o.textContent = b.n + " (" + brl(b.t) + ")"; $("bairro").appendChild(o); });
+$("bairro").onchange = renderSheet;
+$("bairroBox").style.display = (CONFIG.bairros || []).length ? "block" : "none";
 
 CONFIG.categorias.forEach((c, ci) => {
   const a = document.createElement("a");
@@ -152,7 +161,12 @@ document.addEventListener("click", e => {
 
 function entries() { return Object.keys(qty).filter(k => qty[k] > 0); }
 function subtotal() { return entries().reduce((s, k) => s + qty[k] * item(k).p, 0); }
-function taxa() { return $("tipo").value === "Entrega" ? CONFIG.taxaEntrega : 0; }
+function bairroSel() { return (CONFIG.bairros || [])[$("bairro").selectedIndex]; }
+function taxa() {
+  if ($("tipo").value !== "Entrega") return 0;
+  const b = bairroSel();
+  return b ? b.t : CONFIG.taxaEntrega;
+}
 
 function update() {
   const n = entries().reduce((s, k) => s + qty[k], 0);
@@ -196,7 +210,7 @@ $("enviar").onclick = () => {
   entries().forEach(k => { m += qty[k] + "x " + item(k).n + " - " + brl(qty[k] * item(k).p) + "\n"; });
   if (taxa() > 0) m += "Taxa de entrega - " + brl(taxa()) + "\n";
   m += "\n*Total: " + brl(subtotal() + taxa()) + "*\n\n";
-  m += "Nome: " + nome + "\n" + $("tipo").value + (ent ? ": " + end : "") + "\nPagamento: " + $("pag").value;
+  m += "Nome: " + nome + "\n" + $("tipo").value + (ent ? ": " + end + (bairroSel() ? " - " + bairroSel().n : "") : "") + "\nPagamento: " + $("pag").value;
   if ($("obs").value.trim()) m += "\nObs.: " + $("obs").value.trim();
 
   window.open("https://wa.me/" + CONFIG.whatsapp + "?text=" + encodeURIComponent(m), "_blank");
