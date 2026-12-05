@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cardápio digital</title>
+<style>
+:root{--bg:#f2f5f7;--card:#fff;--ink:#14213d;--mut:#5b6b7b;--line:#dde4ea;--ac:#e8a100;--wa:#1fa855;--wad:#168a45}
+*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:90px}
+header{background:var(--ink);color:#fff;padding:28px 18px 22px}
+header h1{font-size:1.9rem;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+header p{margin-top:6px;color:#c5d0dc}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;gap:8px;overflow-x:auto;padding:10px 14px;border-bottom:1px solid var(--line)}
+nav a{flex:none;padding:8px 14px;border-radius:20px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:.92rem}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+main{max-width:640px;margin:0 auto;padding:6px 14px}
+h2{font-size:1.25rem;margin:22px 0 10px;scroll-margin-top:64px}
+.item{display:flex;gap:12px;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px}
+.item b{display:block;font-size:1.02rem}
+.item small{display:block;color:var(--mut);margin:3px 0 6px;line-height:1.35}
+.preco{font-weight:800}
+.qty{display:flex;align-items:center;gap:10px;flex:none}
+.qty button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:1.2rem;font-weight:700;color:var(--ink);cursor:pointer}
+.qty button.add{background:var(--ink);color:#fff;border-color:var(--ink)}
+.qty span{min-width:18px;text-align:center;font-weight:700}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:12px 14px;background:var(--bg);border-top:1px solid var(--line);display:none}
+#bar.on{display:block}
+.big{width:100%;max-width:640px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;padding:15px 18px;border:0;border-radius:12px;background:var(--wa);color:#fff;font-size:1.05rem;font-weight:800;cursor:pointer}
+.big:hover{background:var(--wad)}
+#sheet{position:fixed;inset:0;background:rgba(20,33,61,.55);display:none;z-index:10;align-items:flex-end;justify-content:center}
+#sheet.on{display:flex}
+.panel{background:var(--card);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px}
+.panel h3{font-size:1.2rem;margin-bottom:10px}
+.line{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.tot{font-weight:800;font-size:1.1rem;padding:12px 0}
+label{display:block;font-weight:600;margin:12px 0 4px;font-size:.92rem}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+.fechar{background:none;border:0;color:var(--mut);font-size:1rem;margin-top:12px;cursor:pointer;width:100%;padding:10px}
+.erro{color:#b3261e;font-size:.9rem;margin-top:8px;min-height:1em}
+@media (prefers-reduced-motion:no-preference){.panel{animation:up .22s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
+</style>
+</head>
+<body>
+<header><h1 id="nome"></h1><p id="sub"></p></header>
+<nav id="nav" aria-label="Categorias"></nav>
+<main id="menu"></main>
+
+<div id="bar"><button class="big" id="abrir"><span id="qtd"></span><span id="tot"></span></button></div>
+
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="ptitulo">
+  <div class="panel">
+    <h3 id="ptitulo">Seu pedido</h3>
+    <div id="lista"></div>
+    <div class="line tot"><span>Total</span><span id="total2"></span></div>
+
+    <label for="cliente">Seu nome</label>
+    <input id="cliente" autocomplete="name">
+
+    <label for="tipo">Como vai receber?</label>
+    <select id="tipo"><option>Entrega</option><option>Retirada no local</option></select>
+
+    <div id="endBox">
+      <label for="endereco">Endereço de entrega</label>
+      <input id="endereco" autocomplete="street-address" placeholder="Rua, número, bairro">
+    </div>
+
+    <label for="pag">Pagamento</label>
+    <select id="pag"><option>Pix</option><option>Dinheiro</option><option>Cartão (na entrega)</option></select>
+
+    <label for="obs">Observações</label>
+    <textarea id="obs" rows="2" placeholder="Ex.: sem cebola, troco para R$ 50"></textarea>
+
+    <p class="erro" id="erro" role="alert"></p>
+    <button class="big" id="enviar" style="margin-top:10px"><span>Enviar pedido pelo WhatsApp</span></button>
+    <button class="fechar" id="fechar">Voltar ao cardápio</button>
+  </div>
+</div>
+
+<script>
+/* ===== EDITE SÓ ESTA PARTE PARA CADA CLIENTE ===== */
+const CONFIG = {
+  nome: "Lanchonete do Zé",
+  subtitulo: "Monte seu pedido e envie direto pelo WhatsApp",
+  whatsapp: "5517999999999", // DDI 55 + DDD + número, só dígitos
+  taxaEntrega: 5,            // use 0 se não cobrar
+  categorias: [
+    { nome: "Lanches", itens: [
+      { n: "X-Burger", d: "Pão, hambúrguer, queijo e salada", p: 18 },
+      { n: "X-Bacon", d: "Pão, hambúrguer, queijo, bacon e salada", p: 22 },
+      { n: "X-Tudo", d: "Hambúrguer, ovo, bacon, presunto, queijo e salada", p: 28 }
+    ]},
+    { nome: "Porções", itens: [
+      { n: "Batata frita", d: "Porção para 2 pessoas", p: 24 },
+      { n: "Mandioca frita", d: "Porção para 2 pessoas", p: 22 }
+    ]},
+    { nome: "Bebidas", itens: [
+      { n: "Refrigerante lata", d: "350 ml", p: 6 },
+      { n: "Suco natural", d: "Laranja ou limão, 500 ml", p: 9 }
+    ]}
+  ]
+};
+/* ================================================== */
+
+const $ = id => document.getElementById(id);
+const brl = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const qty = {};
+
+$("nome").textContent = CONFIG.nome;
+$("sub").textContent = CONFIG.subtitulo;
+document.title = CONFIG.nome + " - Cardápio";
+
+CONFIG.categorias.forEach((c, ci) => {
+  const a = document.createElement("a");
+  a.href = "#cat" + ci; a.textContent = c.nome;
+  $("nav").appendChild(a);
+
+  const h = document.createElement("h2");
+  h.id = "cat" + ci; h.textContent = c.nome;
+  $("menu").appendChild(h);
+
+  c.itens.forEach((it, ii) => {
+    const k = ci + "-" + ii;
+    const row = document.createElement("div");
+    row.className = "item";
+    row.innerHTML = '<div><b></b><small></small><span class="preco"></span></div><div class="qty" id="q' + k + '"></div>';
+    row.querySelector("b").textContent = it.n;
+    row.querySelector("small").textContent = it.d || "";
+    row.querySelector(".preco").textContent = brl(it.p);
+    $("menu").appendChild(row);
+    draw(k);
+  });
+});
+
+function item(k) { const [c, i] = k.split("-"); return CONFIG.categorias[c].itens[i]; }
+
+function draw(k) {
+  const q = qty[k] || 0, box = $("q" + k), nome = item(k).n;
+  box.innerHTML = q
+    ? '<button aria-label="Remover um ' + nome + '" data-k="' + k + '" data-d="-1">−</button><span>' + q + '</span><button class="add" aria-label="Adicionar um ' + nome + '" data-k="' + k + '" data-d="1">+</button>'
+    : '<button class="add" aria-label="Adicionar ' + nome + '" data-k="' + k + '" data-d="1">+</button>';
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-k]");
+  if (!b) return;
+  const k = b.dataset.k;
+  qty[k] = Math.max(0, (qty[k] || 0) + Number(b.dataset.d));
+  draw(k); update();
+  const nb = document.querySelector('#q' + k + ' button.add'); if (nb) nb.focus();
+});
+
+function entries() { return Object.keys(qty).filter(k => qty[k] > 0); }
+function subtotal() { return entries().reduce((s, k) => s + qty[k] * item(k).p, 0); }
+function taxa() { return $("tipo").value === "Entrega" ? CONFIG.taxaEntrega : 0; }
+
+function update() {
+  const n = entries().reduce((s, k) => s + qty[k], 0);
+  $("bar").classList.toggle("on", n > 0);
+  $("qtd").textContent = "Ver pedido (" + n + (n === 1 ? " item)" : " itens)");
+  $("tot").textContent = brl(subtotal());
+  if ($("sheet").classList.contains("on")) renderSheet();
+}
+
+function renderSheet() {
+  $("lista").innerHTML = "";
+  entries().forEach(k => {
+    const l = document.createElement("div"); l.className = "line";
+    l.innerHTML = "<span></span><span></span>";
+    l.children[0].textContent = qty[k] + "x " + item(k).n;
+    l.children[1].textContent = brl(qty[k] * item(k).p);
+    $("lista").appendChild(l);
+  });
+  if (taxa() > 0) {
+    const l = document.createElement("div"); l.className = "line";
+    l.innerHTML = "<span>Taxa de entrega</span><span></span>";
+    l.children[1].textContent = brl(taxa());
+    $("lista").appendChild(l);
+  }
+  $("total2").textContent = brl(subtotal() + taxa());
+  $("endBox").style.display = $("tipo").value === "Entrega" ? "block" : "none";
+}
+
+$("abrir").onclick = () => { $("sheet").classList.add("on"); renderSheet(); $("cliente").focus(); };
+$("fechar").onclick = () => $("sheet").classList.remove("on");
+$("tipo").onchange = renderSheet;
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("sheet").classList.remove("on"); });
+
+$("enviar").onclick = () => {
+  const nome = $("cliente").value.trim(), ent = $("tipo").value === "Entrega", end = $("endereco").value.trim();
+  if (!nome) { $("erro").textContent = "Informe seu nome."; $("cliente").focus(); return; }
+  if (ent && !end) { $("erro").textContent = "Informe o endereço de entrega."; $("endereco").focus(); return; }
+  $("erro").textContent = "";
+
+  let m = "*Novo pedido - " + CONFIG.nome + "*\n\n";
+  entries().forEach(k => { m += qty[k] + "x " + item(k).n + " - " + brl(qty[k] * item(k).p) + "\n"; });
+  if (taxa() > 0) m += "Taxa de entrega - " + brl(taxa()) + "\n";
+  m += "\n*Total: " + brl(subtotal() + taxa()) + "*\n\n";
+  m += "Nome: " + nome + "\n" + $("tipo").value + (ent ? ": " + end : "") + "\nPagamento: " + $("pag").value;
+  if ($("obs").value.trim()) m += "\nObs.: " + $("obs").value.trim();
+
+  window.open("https://wa.me/" + CONFIG.whatsapp + "?text=" + encodeURIComponent(m), "_blank");
+};
+</script>
+</body>
+</html>
